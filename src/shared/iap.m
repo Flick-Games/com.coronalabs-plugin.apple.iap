@@ -621,6 +621,22 @@ static int appleIAP_purchase(lua_State *L)
 {
 	AppleIAPTransactionObserver *observer = [AppleIAPTransactionObserver toobserver:L];
 	
+	// Flick Games: an optional second argument, a table with applicationUsername. When it is a UUID, the App
+	// Store keeps it with the purchase and its renewals and returns it to the App Store Server API as
+	// appAccountToken, which ties the purchase to the player's account. Apple drops a value that is not a UUID.
+	NSString* applicationUsername = nil;
+	if ( lua_istable( L, 2 ) )
+	{
+		lua_getfield( L, 2, "applicationUsername" );
+		if ( lua_type( L, -1 ) == LUA_TSTRING )
+		{
+			applicationUsername = [NSString stringWithUTF8String:lua_tostring( L, -1 )];
+		}
+		lua_pop( L, 1 );
+	}
+	// The code below reads the product list from the top of the stack, so leave only the first argument on it.
+	lua_settop( L, 1 );
+
 	NSMutableArray* productIdentifiers = [[NSMutableArray alloc] init];
 	if ( lua_istable( L, 1 )	)
 	{
@@ -683,6 +699,10 @@ static int appleIAP_purchase(lua_State *L)
 		if(payment)
 		{
 			payment.quantity = [counted_set countForObject:productId];
+			if ( applicationUsername.length > 0 )
+			{
+				payment.applicationUsername = applicationUsername;
+			}
 			[[SKPaymentQueue defaultQueue] addPayment:payment];
 		}
 	}
