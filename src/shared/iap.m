@@ -818,6 +818,11 @@ static int appleIAP_presentCodeRedemptionSheet(lua_State *L)
 
 static int appleIAP_finishTransaction(lua_State *L)
 {
+	// Flick Games: the restore completed and restore failed events carry a plain table, not a transaction.
+	// lua_getmetatable pushes nothing for a value with no metatable, which unbalanced the stack below.
+	if(!lua_isuserdata(L, 1)) {
+		return 0;
+	}
 	lua_getmetatable(L, 1);
 	lua_getfield(L, LUA_REGISTRYINDEX, kAppleIAP_TransactionMetatdata);
 	bool isTransaction = lua_rawequal(L, -1, -2);
@@ -872,7 +877,9 @@ static int appleIAP_transactionIndex(lua_State *L) {
 				break;
 		}
 	} else if ( 0 == strcmp( "errorType", key ) ) {
-		if(transaction.error) {
+		// Flick Games: upstream had this test the wrong way round, so a failed transaction reported "none" and
+		// a successful one "unknown". The engine's built-in store reports "none" when there is no error.
+		if(!transaction.error) {
 			lua_pushliteral(L, "none");
 		} else {
 			switch( transaction.error.code ) {
